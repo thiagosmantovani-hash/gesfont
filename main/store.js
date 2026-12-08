@@ -11,6 +11,7 @@ const DEFAULTS = {
   collections: [],        // { id, name, color, families: [familyKey] }
   favorites: [],          // [familyKey]
   pairs: [],              // { id, heading: familyKey, body: familyKey, at }
+  palettes: [],           // { id, name, colors: ['#rrggbb'], at } paletas salvas na aba Paletas
   overrides: {},          // faceId -> nome de família definido pelo usuário (mesclar, renomear)
   tags: {},               // familyKey -> [tag]
   systemKept: {},         // caminho de fonte instalada no sistema -> quando o usuário decidiu manter

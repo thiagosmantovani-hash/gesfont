@@ -67,6 +67,7 @@ function publicState() {
     collections: d.collections,
     favorites: d.favorites,
     pairs: d.pairs,
+    palettes: d.palettes || [],
     overrides: d.overrides,
     tags: d.tags,
     systemKept: d.systemKept || {},
@@ -594,7 +595,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('data:save', (_e, key, value) => {
-    if (!['collections', 'favorites', 'pairs', 'settings', 'overrides', 'tags'].includes(key)) return;
+    if (!['collections', 'favorites', 'pairs', 'palettes', 'settings', 'overrides', 'tags'].includes(key)) return;
     const prev = store.data.settings;
     if (value === null || typeof value !== 'object') return;
     if (key === 'settings') value = { ...value, rootDir: prev.rootDir, systemScanned: prev.systemScanned, updatePrefVersion: prev.updatePrefVersion, loginPrefVersion: prev.loginPrefVersion };
@@ -676,6 +677,7 @@ function buildMenu() {
         { label: 'Comparar', accelerator: 'CmdOrCtrl+4', click: go('compare') },
         { label: 'Combinar', accelerator: 'CmdOrCtrl+5', click: go('pairs') },
         { label: 'Duplicadas', accelerator: 'CmdOrCtrl+6', click: go('duplicates') },
+        { label: 'Paletas', accelerator: 'CmdOrCtrl+8', click: go('palettes') },
         { type: 'separator' },
         { label: 'Lista', accelerator: 'CmdOrCtrl+L', click: () => send('menu:layout', 'list') },
         { label: 'Grade', accelerator: 'CmdOrCtrl+G', click: () => send('menu:layout', 'grid') },

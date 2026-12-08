@@ -8,6 +8,7 @@ import { mountList } from './views/list.js';
 import { mountDetail } from './views/detail.js';
 import { mountCompare } from './views/compare.js';
 import { mountPairs } from './views/pairs.js';
+import { mountPalettes } from './views/palettes.js';
 import { mountDuplicates } from './views/duplicates.js';
 import { mountSettings } from './views/settings.js';
 import { mountReview } from './views/review.js';
@@ -95,6 +96,7 @@ function drawSidebar() {
       h('div', { class: 'nav-group' },
         navItem('compare', 'Comparar', 'compare', S.compare.length),
         navItem('pairs', 'Combinar', 'pair', S.pairs.length),
+        navItem('palettes', 'Paletas', 'palette', S.palettes.length),
         navItem('duplicates', 'Duplicadas', 'copy', dupCount)),
       h('div', { class: 'nav-group' },
         h('div', { class: 'nav-heading' }, h('span', {}, 'Coleções'), newCol),
@@ -263,6 +265,7 @@ function mountView() {
   if (v === 'detail') current = mountDetail(main, S.route);
   else if (v === 'compare') current = mountCompare(main);
   else if (v === 'pairs') current = mountPairs(main);
+  else if (v === 'palettes') current = mountPalettes(main);
   else if (v === 'duplicates') current = mountDuplicates(main);
   else if (v === 'settings') current = mountSettings(main);
   else if (v === 'review') current = mountReview(main);

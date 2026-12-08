@@ -5,6 +5,7 @@ import { h, icon, toast, confirmBox } from '../lib/ui.js';
 import { S, api, resolveFamily, families, saveLocal, navigate, famKey, loadGoogle } from '../state.js';
 import { fontPicker } from '../components.js';
 import { styleSelect, paintChoice } from './compare.js';
+import { contrast, paletteToRoles, generatePalette, normHex } from '../lib/color.js';
 
 // ---------- etapas do texto ----------
 const ROLES = [
@@ -32,16 +33,6 @@ const PALETTES = [
 const COLOR_FIELDS = [['bg', 'Fundo'], ['title', 'Título'], ['sub', 'Subtítulo'], ['body', 'Texto'], ['accent', 'Botão'], ['accentText', 'Texto do botão']];
 const paletteObj = (p) => ({ bg: p[1], title: p[2], sub: p[3], body: p[4], accent: p[5], accentText: p[6] });
 
-function luminance(hex) {
-  const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
-    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-}
-function contrast(a, b) {
-  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
-  return (x + 0.05) / (y + 0.05);
-}
-
 // ---------- formatos ----------
 // As artes de 1080 px usam o dobro dos tamanhos da página, como uma tela de celular em 2x.
 const FORMATS = [
@@ -68,7 +59,8 @@ function freshRole(role, key) {
 }
 
 // Lê a configuração salva, convertendo o formato das versões anteriores.
-function loadConfig() {
+// A aba Paletas também usa, para mostrar a paleta com as fontes escolhidas aqui.
+export function loadConfig() {
   let old = null;
   try { old = JSON.parse(localStorage.getItem('gf.pair')); } catch {}
   const fonts = defaultFonts();
@@ -79,6 +71,8 @@ function loadConfig() {
     for (const r of ROLES) cfg.roles[r.id] = { ...cfg.roles[r.id], ...(old.roles[r.id] || {}) };
     cfg.cta = old.cta ?? CTA_TEXT;
     if (old.colors) cfg.colors = { ...cfg.colors, ...old.colors };
+    if (Array.isArray(old.source)) cfg.source = old.source;
+    if (old.variant) cfg.variant = old.variant;
     cfg.open = old.open || cfg.open;
   } else {
     // versões 2.2 a 2.4: heading/sub/body com tamanhos soltos
@@ -93,6 +87,30 @@ function loadConfig() {
   }
   cfg.layout = old.layout === 'post' ? 'square' : FORMATS.some((f) => f.id === old.layout) ? old.layout : 'page';
   return cfg;
+}
+
+// ---------- ponte com a aba Paletas ----------
+// Aplica as cores (já distribuídas em fundo, título etc.) no Combinar e abre a aba.
+// source guarda a paleta de origem, para "Abrir no gerador" voltar a ela.
+export function sendColorsToPairs(colors, source = null, variant = 'auto') {
+  const cfg = loadConfig();
+  cfg.colors = { ...cfg.colors, ...colors };
+  cfg.source = source;
+  cfg.variant = variant;
+  cfg.open = { ...cfg.open, colors: true };
+  saveLocal('pair', cfg);
+  navigate('pairs');
+  toast('Cores aplicadas no Combinar');
+  return cfg;
+}
+
+// Leva cores para o gerador da aba Paletas, sem nenhuma travada.
+export function openInGenerator(colors) {
+  let prev = {};
+  try { prev = JSON.parse(localStorage.getItem('gf.palette')) || {}; } catch {}
+  const list = [...new Set(colors.map(normHex).filter(Boolean))].slice(0, 10);
+  saveLocal('palette', { ...prev, colors: list, locks: list.map(() => false) });
+  navigate('palettes');
 }
 
 export function mountPairs(root) {
@@ -234,23 +252,46 @@ export function mountPairs(root) {
     return det;
   }
 
+  // Distribui uma paleta (da aba Paletas ou gerada aqui) entre fundo, título, texto e botão.
+  function applyPalette(colors, variant = cfg.variant || 'auto') {
+    cfg.source = [...colors];
+    cfg.variant = variant;
+    cfg.colors = paletteToRoles(colors, variant).colors;
+    persist(); drawControls(); paint();
+  }
+
   function colorSection() {
     const current = PALETTES.find((p) => COLOR_FIELDS.every(([k], i) => cfg.colors[k].toLowerCase() === p[i + 1]));
+    const sameSource = (p) => cfg.source && p.colors.length === cfg.source.length && p.colors.every((c, i) => c.toLowerCase() === cfg.source[i].toLowerCase());
+    const fromSaved = S.palettes.find(sameSource);
+    const label = current ? current[0] : fromSaved ? fromSaved.name : cfg.source ? 'Paleta gerada' : 'Personalizadas';
+    const mine = S.palettes.slice(0, 6);
     const det = h('details', { class: 'stage', open: !!cfg.open.colors, onToggle: (e) => { cfg.open.colors = e.currentTarget.open; persist(); } },
-      h('summary', {}, h('span', { class: 'stage-name' }, 'Cores'), h('span', { class: 'stage-font' }, current ? current[0] : 'Personalizadas'), icon('chevron', 'stage-caret')),
+      h('summary', {}, h('span', { class: 'stage-name' }, 'Cores'), h('span', { class: 'stage-font' }, label), icon('chevron', 'stage-caret')),
       h('div', { class: 'stage-body' },
         h('div', { class: 'ctl' }, h('span', { class: 'ctl-label' }, 'Combinações prontas'),
           h('div', { class: 'palettes' }, PALETTES.map((p) => h('button', {
             class: 'palette' + (current === p ? ' is-on' : ''), title: p[0], 'aria-label': `Cores ${p[0]}`,
-            onClick: () => { cfg.colors = paletteObj(p); persist(); drawControls(); paint(); },
+            onClick: () => { cfg.colors = paletteObj(p); cfg.source = null; persist(); drawControls(); paint(); },
           }, h('span', { class: 'palette-bg', style: { background: p[1] } }, h('span', { style: { color: p[2] } }, 'Aa'), h('i', { style: { background: p[5] } })), h('span', { class: 'palette-name' }, p[0]))))),
+        h('div', { class: 'ctl' }, h('span', { class: 'ctl-label' }, 'Suas paletas', S.palettes.length > mine.length ? h('button', { class: 'link-btn', onClick: () => navigate('palettes') }, 'Ver todas') : null),
+          mine.length
+            ? h('div', { class: 'pal-minis' }, mine.map((p) => h('button', { class: 'pal-mini' + (sameSource(p) ? ' is-on' : ''), title: `Aplicar ${p.name}`, onClick: () => applyPalette(p.colors) },
+              h('span', { class: 'pal-strip' }, p.colors.map((c) => h('i', { style: { background: c } }))), h('span', { class: 'pal-mini-name' }, p.name))))
+            : h('p', { class: 'pal-empty small' }, 'As paletas salvas na aba Paletas aparecem aqui.')),
+        cfg.source ? h('div', { class: 'ctl' }, h('span', { class: 'ctl-label' }, 'Fundo da paleta'),
+          h('div', { class: 'seg seg-fill' }, [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, l]) =>
+            h('button', { class: 'seg-btn' + ((cfg.variant || 'auto') === v ? ' is-on' : ''), onClick: () => applyPalette(cfg.source, v) }, l)))) : null,
+        h('div', { class: 'pal-pair-actions' },
+          h('button', { class: 'btn btn-sm', title: 'Gera uma paleta nova e distribui entre fundo, textos e botão, sempre com boa leitura', onClick: () => applyPalette(generatePalette(5, [], 'auto')) }, icon('shuffle'), 'Gerar cores'),
+          h('button', { class: 'btn btn-sm', title: 'Abre estas cores na aba Paletas para ajustar, travar e gerar variações', onClick: () => openInGenerator(cfg.source || Object.values(cfg.colors)) }, icon('palette'), 'Abrir no gerador')),
         h('div', { class: 'color-grid' }, COLOR_FIELDS.map(([k, l]) => colorField(k, l)))));
     return det;
   }
 
   // Seletor de cor com o código hexadecimal ao lado, os dois sincronizados.
   function colorField(k, label) {
-    const set = (v) => { cfg.colors[k] = v.toLowerCase(); persist(); paint(); };
+    const set = (v) => { cfg.colors[k] = v.toLowerCase(); cfg.source = null; persist(); paint(); };
     const hex = h('input', { class: 'color-hex', value: cfg.colors[k].toUpperCase(), spellcheck: 'false', 'aria-label': `${label} em hexadecimal`,
       onChange: (e) => {
         const v = e.target.value.trim().replace(/^#?/, '#');
@@ -326,6 +367,7 @@ export function mountPairs(root) {
   }
 
   function openPair(p) {
+    cfg.source = null; // as cores da combinação salva substituem a paleta de origem
     if (p.v === 3) {
       cfg = { ...cfg, roles: JSON.parse(JSON.stringify(p.roles)), colors: { ...paletteObj(PALETTES[0]), ...(p.colors || {}) }, layout: p.layout || cfg.layout, cta: p.cta ?? cfg.cta };
     } else {

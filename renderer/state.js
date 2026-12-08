@@ -36,6 +36,7 @@ export const S = {
   collections: [],
   favorites: new Set(),
   pairs: [],
+  palettes: [],
   settings: {},
   platform: 'darwin',
   targetDir: '',
@@ -86,6 +87,7 @@ export async function reload() {
   S.collections = st.collections;
   S.favorites = new Set(st.favorites);
   S.pairs = st.pairs;
+  S.palettes = st.palettes || [];
   S.settings = st.settings;
   S.platform = st.platform;
   S.targetDir = st.targetDir;

@@ -68,6 +68,8 @@ No Windows a cópia vai para a pasta de fontes do usuário e é registrada no re
 
 **Combinar.** Teste título, subtítulo e texto juntos. O painel lateral tem uma seção para cada etapa do texto, que abre e fecha. Em cada uma você escreve o texto numa caixa (o modelo já vem pronto, e **Usar modelo** volta a ele) e escolhe fonte, estilo, tamanho, entrelinha, espaçamento entre caracteres e caixa (original, alta ou baixa). No texto, cada linha vira um parágrafo, e dá para mudar ou apagar o texto do botão. Em **Cores** há seis combinações prontas (Neutro, Noite, Areia, Oceano, Floresta e Vinho) e campos para fundo, título, subtítulo, texto, botão e texto do botão, pelo seletor ou pelo código hexadecimal. As cores mudam só as cores: a estrutura do layout é a mesma. Abaixo do layout, o app mostra o contraste de cada cor com o fundo e avisa quando fica ruim de ler. São cinco formatos: **Página** (livre) e quatro artes em tamanho real, **Horizontal** 1920×1080, **Vertical** 1080×1920 (stories e reels), **Retrato** 1080×1440 e **Quadrado** 1080×1080, todas com o mesmo layout da página. As artes são reduzidas para caber na tela, e a legenda embaixo mostra a escala da prévia e os tamanhos reais na arte (o dobro dos tamanhos escolhidos, como uma tela de celular em 2x). **Copiar especificação** copia fontes, tamanhos, entrelinhas, espaçamentos, caixa e cores em texto, pronto para mandar para o cliente ou para a equipe. As combinações salvas guardam tudo isso.
 
+**Paletas.** Um gerador de paletas no estilo do [Coolors](https://coolors.co), ligado ao Combinar. A tela mostra de 2 a 10 cores lado a lado, com o código e um nome descritivo de cada uma. **Espaço** (ou o botão **Gerar**) cria uma paleta nova; o cadeado trava as cores que você quer manter e as novas passam a combinar com elas. Em **Harmonia** dá para escolher como as cores são geradas: automático, análogas, monocromática, complementares, complementar dividida, tríade ou quadrado. Passando o mouse numa cor aparecem as ferramentas: remover, tons (a mesma cor do escuro ao claro), arrastar para mudar de lugar, copiar o código, seletor de cor e travar. Clique no código para digitar outro. O **+** entre duas cores adiciona a cor do meio. Cmd+Z e Cmd+Shift+Z desfazem e refazem. **Importar** aceita um link do Coolors (como `coolors.co/080705-362023-700548-7272ab-7899d4`) ou uma lista de códigos, e colar um link desses em qualquer lugar da tela também importa. **Exportar** copia os códigos, as variáveis CSS ou o link do Coolors. Abaixo das cores, a prévia mostra a paleta aplicada às fontes do Combinar, com o contraste de cada etapa do texto. O app distribui as cores sozinho (fundo, título, subtítulo, texto, botão e texto do botão) escolhendo combinações com boa leitura; quando a paleta não tem uma cor legível para alguma etapa, ele ajusta a claridade dessa cor e marca com asterisco. Dá para escolher fundo claro ou escuro. **Usar no Combinar** leva as cores para lá. As paletas salvas ficam na lista ao lado e também aparecem na seção Cores do Combinar, em **Suas paletas**, junto com **Gerar cores** e **Abrir no gerador**.
+
 **Google Fonts, glifos e comparar** continuam como na versão anterior.
 
 ## Atualizações automáticas
@@ -116,6 +118,8 @@ A engrenagem no rodapé da barra lateral abre os ajustes:
 | Cmd+F | Buscar |
 | Cmd+L e Cmd+G | Lista e grade |
 | Cmd+1 a Cmd+7 | Biblioteca, Nativas, Google Fonts, Comparar, Combinar, Duplicadas, Verificação do sistema |
+| Cmd+8 | Paletas |
+| Espaço | Gerar uma paleta nova (na aba Paletas) |
 | Cmd+ e Cmd- | Aumentar e diminuir a prévia |
 | Cmd+R | Atualizar pastas |
 | Cmd+, | Ajustes |
@@ -136,7 +140,7 @@ Com **Iniciar com o sistema** ligado, o GESFONT grava o item de início `~/Libra
 
 ## Onde ficam os dados
 
-A biblioteca, as coleções, as tags, os nomes de família alterados e os ajustes ficam em `~/Library/Application Support/GESFONT/gesfont.json`. As fontes ficam na pasta GESFONT e nas pastas que você adicionou.
+A biblioteca, as coleções, as tags, as combinações e paletas salvas, os nomes de família alterados e os ajustes ficam em `~/Library/Application Support/GESFONT/gesfont.json`. As fontes ficam na pasta GESFONT e nas pastas que você adicionou.
 
 ## Estrutura do código
 
@@ -158,7 +162,8 @@ renderer/        interface (HTML, CSS e JavaScript sem build)
   folders.js     árvore de pastas da GESFONT, mover fontes entre pastas
   state.js       estado, ações, duplicadas, tags, nomes de família
   components.js  linha e card de família, menu de contexto, seletores
-  views/         listas e grade, detalhes, comparar, combinar, duplicadas, verificação, ajustes
+  lib/color.js   cores: OKLCH, contraste, nomes, geração de paletas e distribuição no Combinar
+  views/         listas e grade, detalhes, comparar, combinar, paletas, duplicadas, verificação, ajustes
 docs/                  site de download (GitHub Pages), lê a última Release pela API
 build/icon.png         ícone do app
 build/adhoc-sign.js    assinatura ad-hoc do app no Mac

@@ -1,5 +1,5 @@
-- Instalador: a janela do .dmg voltou a mostrar o atalho da pasta Aplicativos. Arraste o GESFONT para lá.
-- Instalador: aberto direto do .dmg ou de Downloads, o app oferece mover para Aplicativos e se reabre de lá.
-- Iniciar com o sistema: voltou a funcionar no Mac e continua valendo depois de cada atualização. Os Ajustes mostram se está ligado.
-- Segurança: Electron 45 e dependências atualizadas, travas de segurança do Electron ligadas e conferências extras em tudo que mexe em arquivos.
-- Publicação: cada versão só sai depois de o instalador e o app passarem por uma conferência automática.
+- Paletas: aba nova para criar paletas no estilo do Coolors. Espaço gera cores novas, o cadeado mantém as que você quer e as harmonias (análogas, complementares, tríade e outras) guiam a geração.
+- Paletas: tons de cada cor, arrastar para reordenar, adicionar e remover cores, desfazer e refazer.
+- Paletas: importe um link do Coolors (ou uma lista de códigos) e exporte em HEX, CSS ou link do Coolors.
+- Paletas: a prévia mostra a paleta com as fontes do Combinar e o contraste de cada texto. Usar no Combinar aplica as cores com boa leitura.
+- Combinar: a seção Cores mostra suas paletas salvas e ganhou Gerar cores e Abrir no gerador.
