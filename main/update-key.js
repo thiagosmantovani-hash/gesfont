@@ -10,7 +10,11 @@
 // Depois de ligada, só desligue publicando uma versão assinada que traga a chave nova.
 const crypto = require('crypto');
 
-const PUBLIC_KEY = null;
+// Chave pública Ed25519 do GESFONT (a privada correspondente está no segredo GESFONT_UPDATE_KEY).
+const PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAMsh+fYKmIXOO1f3hdJeg+M9XYxz8PaTpBlX/9lYoq+4=
+-----END PUBLIC KEY-----
+`;
 
 // O que é assinado: produto, versão, nome do arquivo e o SHA-512 dele (o mesmo do latest-mac.yml).
 function message(version, fileName, sha512) {

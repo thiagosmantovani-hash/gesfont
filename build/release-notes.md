@@ -1,4 +1,1 @@
-- Segurança: ao mover ou apagar fontes instaladas para todos os usuários, a senha de administrador agora serve só para apagar o original. O app copia a fonte por conta própria, e nenhum comando de administrador mexe mais nas suas pastas.
-- Segurança: a Verificação recusa fontes cujo caminho passa por atalhos.
-- Segurança: o app está pronto para só aceitar atualizações assinadas pelo GESFONT.
-- Publicação: a montagem dos instaladores e a publicação agora rodam separadas, e a montagem não tem permissão para publicar.
+- Segurança: o app agora só instala atualizações assinadas pelo GESFONT. Uma versão sem assinatura válida é recusada, mesmo que apareça nas Releases.
