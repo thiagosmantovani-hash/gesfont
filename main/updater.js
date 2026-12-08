@@ -13,6 +13,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
 const path = require('path');
+const updateKey = require('./update-key');
 
 const OWNER = 'thiagosmantovani-hash';
 const REPO = 'gesfont';
@@ -207,6 +208,25 @@ async function download(url, dest, size) {
   return hash.digest('base64');
 }
 
+// Confere a assinatura Ed25519 da versão nova (ver update-key.js). Sem assinatura válida,
+// a versão não é instalada, mesmo que tenha vindo das Releases do GESFONT.
+async function checkSignature(info, file) {
+  const key = testEnv('GESFONT_UPDATE_PUBKEY') || updateKey.PUBLIC_KEY;
+  if (!key) return;
+  const url = assetUrl(info, { url: file.url + '.sig' });
+  let sig = '';
+  try {
+    const res = await net.fetch(url);
+    if (res.ok) sig = (await res.text()).slice(0, 512);
+  } catch {}
+  const name = decodeURIComponent(path.posix.basename(new URL(url).pathname)).replace(/\.sig$/, '');
+  if (!updateKey.verify(key, String(info.version), name, file.sha512, sig)) {
+    const err = new Error('a versão nova não tem uma assinatura válida do GESFONT e não foi instalada');
+    err.badSignature = true;
+    throw err;
+  }
+}
+
 async function findApp(dir) {
   for (const e of await fsp.readdir(dir, { withFileTypes: true })) {
     if (e.isDirectory() && e.name.endsWith('.app')) return path.join(dir, e.name);
@@ -227,6 +247,7 @@ async function swapDownload(info) {
     if (!file.sha512) throw new Error('a versão publicada não informa a soma de verificação');
     const sha = await download(assetUrl(info, file), zip, file.size);
     if (sha !== file.sha512) throw new Error('O arquivo baixado não confere com a versão publicada.');
+    await checkSignature(info, file);
     const outDir = path.join(work, 'app');
     await fsp.mkdir(outDir);
     const r = process.platform === 'darwin' ? await run('/usr/bin/ditto', ['-x', '-k', zip, outDir]) : await run('unzip', ['-q', zip, '-d', outDir]);
@@ -238,7 +259,9 @@ async function swapDownload(info) {
     set({ phase: 'ready', version: info.version, percent: 100 });
     if (wantInstall) setTimeout(() => install(), 600);
   } catch (e) {
-    manual(`Não foi possível baixar a atualização (${e.message}). Baixe pela página de downloads.`);
+    // assinatura inválida: não oferece baixar na mão, porque a versão publicada pode ter sido adulterada
+    if (e.badSignature) set({ phase: 'error', message: `A versão ${info.version} não passou na conferência de segurança e não foi instalada. Não instale essa versão manualmente.` });
+    else manual(`Não foi possível baixar a atualização (${e.message}). Baixe pela página de downloads.`);
   } finally {
     downloading = null;
     manualCheck = false;
@@ -292,4 +315,4 @@ function install() {
   }
 }
 
-module.exports = { init, check, install, respond, status, RELEASES_URL };
+module.exports = { init, check, install, respond, status, RELEASES_URL, checkSignature };

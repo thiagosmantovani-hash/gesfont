@@ -4,6 +4,13 @@
 # Para publicar uma versão nova, aumente "version" no package.json (ex.: 2.1.0 para 2.1.1)
 # e envie para a branch main. A automação percebe o número novo e publica sozinha.
 # Também dá para rodar à mão em Actions > Publicar versão > Run workflow, ou com uma tag v2.1.1.
+#
+# Segurança: são duas etapas em máquinas separadas.
+# 1. Montar (Mac): instala as dependências e gera os instaladores sem permissão de escrita no
+#    repositório e sem acesso a nenhum segredo. Uma dependência maliciosa não consegue publicar nada.
+# 2. Publicar (Linux): não instala nada do npm. Recebe os instaladores, assina as atualizações com
+#    o segredo GESFONT_UPDATE_KEY (ver main/update-key.js e build/sign-update.js) e publica a Release.
+# As ações do GitHub ficam presas a um commit exato, para não mudarem sem aviso.
 name: Publicar versão
 
 on:
@@ -14,22 +21,29 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: publicar-versao
   cancel-in-progress: false
 
 jobs:
-  mac:
-    name: Mac (Apple e Intel)
+  montar:
+    name: Montar instaladores (Apple e Intel)
     # Mac Intel do GitHub: fila menor que a dos Macs com chip Apple e gera os dois instaladores.
     runs-on: macos-15-intel
     timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+      publicar: ${{ steps.versao.outputs.publicar }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
           cache: npm
@@ -43,7 +57,7 @@ jobs:
             echo "::error::A tag $GITHUB_REF_NAME não bate com a versão $V do package.json."
             exit 1
           fi
-          if gh release view "v$V" --json isDraft --jq '.isDraft' 2>/dev/null | grep -q false; then
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null | grep -q false; then
             if [ "$GITHUB_REF_TYPE" = "branch" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
               echo "A versão v$V já está publicada. Nada a fazer: aumente o número em package.json para publicar."
               echo "publicar=nao" >> "$GITHUB_OUTPUT"
@@ -70,9 +84,10 @@ jobs:
       # versões que abrem e cujo instalador mostra a pasta Aplicativos.
       - name: Conferir instalador e app antes de publicar
         if: steps.versao.outputs.publicar == 'sim'
+        env:
+          V: ${{ steps.versao.outputs.versao }}
         run: |
           set -euo pipefail
-          V=${{ steps.versao.outputs.versao }}
           ls -la dist
           test -f dist/latest-mac.yml
           shopt -s nullglob
@@ -93,24 +108,66 @@ jobs:
           npx @electron/fuses read --app "$APP" || true
           "$APP/Contents/MacOS/GESFONT" --selftest
 
-      - name: Publicar v${{ steps.versao.outputs.versao }} nas Releases
+      - name: Guardar instaladores para a publicação
         if: steps.versao.outputs.publicar == 'sim'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: instaladores
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.blockmap
+            dist/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 3
+
+  publicar:
+    name: Assinar e publicar
+    needs: montar
+    if: needs.montar.outputs.publicar == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      V: ${{ needs.montar.outputs.versao }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: instaladores
+          path: dist
+
+      # O segredo só existe neste passo. Sem ele, a versão sai sem assinatura enquanto o app
+      # ainda não exige; depois que o app passa a exigir, a publicação para aqui.
+      - name: Assinar atualizações
+        run: node build/sign-update.js dist
+        env:
+          GESFONT_UPDATE_KEY: ${{ secrets.GESFONT_UPDATE_KEY }}
+
+      - name: Publicar v${{ needs.montar.outputs.versao }} nas Releases
         run: |
           set -euo pipefail
-          V=${{ steps.versao.outputs.versao }}
+          test "$(node -p "require('./package.json').version")" = "$V"
           NOTES=build/release-notes.md; [ -f "$NOTES" ] || { echo "GESFONT $V" > /tmp/notes.md; NOTES=/tmp/notes.md; }
           shopt -s nullglob
-          FILES=(dist/*.dmg dist/*.zip dist/*.blockmap dist/latest-mac.yml)
+          FILES=(dist/*.dmg dist/*.zip dist/*.blockmap dist/*.sig dist/latest-mac.yml)
           [ ${#FILES[@]} -ge 5 ] || { echo "::error::Faltam arquivos para publicar"; exit 1; }
-          gh release create "v$V" --title "$V" --target "$GITHUB_SHA" --notes-file "$NOTES" --latest "${FILES[@]}"
+          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --title "$V" --target "$GITHUB_SHA" --notes-file "$NOTES" --latest "${FILES[@]}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Conferir arquivos publicados
-        if: steps.versao.outputs.publicar == 'sim'
         run: |
-          V=${{ steps.versao.outputs.versao }}
-          gh release view "v$V" --json assets --jq '.assets[].name'
-          gh release view "v$V" --json assets --jq '.assets[].name' | grep -q '^latest-mac.yml$'
+          set -euo pipefail
+          gh release view "v$V" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+          gh release view "v$V" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -q '^latest-mac.yml$'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

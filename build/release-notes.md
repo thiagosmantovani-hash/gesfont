@@ -1,3 +1,4 @@
-- Segurança: Electron atualizado para a 45.6.1, com as correções de segurança mais recentes do Chromium.
-- Segurança: arquivos de fonte danificados ou adulterados não travam mais o app. Eles são recusados e aparecem como danificados.
-- Segurança: arquivos com mais de 256 MB não são lidos como fonte.
+- Segurança: ao mover ou apagar fontes instaladas para todos os usuários, a senha de administrador agora serve só para apagar o original. O app copia a fonte por conta própria, e nenhum comando de administrador mexe mais nas suas pastas.
+- Segurança: a Verificação recusa fontes cujo caminho passa por atalhos.
+- Segurança: o app está pronto para só aceitar atualizações assinadas pelo GESFONT.
+- Publicação: a montagem dos instaladores e a publicação agora rodam separadas, e a montagem não tem permissão para publicar.

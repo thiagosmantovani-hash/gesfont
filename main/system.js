@@ -110,13 +110,53 @@ function runAsAdmin(lines) {
   });
 }
 
+// Fontes que só o administrador pode tirar do lugar (instaladas para todos os usuários).
+// O próprio app (como você) copia cada arquivo para o destino, e a senha de administrador
+// serve só para apagar o original. Assim nenhum comando com poder de administrador mexe em
+// pastas suas (GESFONT, Lixeira), onde outro programa poderia trocar o arquivo por um atalho
+// para um arquivo protegido do sistema entre um comando e outro.
+async function adminRelocate(items, moveDir, trashDir, admin = runAsAdmin) {
+  const out = { moved: [], trashed: [], failed: [] };
+  const plan = [];
+  for (const it of items) {
+    const to = it.action === 'trash' ? uniqueDest(trashDir, it.path) : uniqueDest(moveDir, it.path);
+    // o caminho não pode passar por atalhos: o comando de administrador apaga exatamente este arquivo
+    let real = null;
+    try { real = await fsp.realpath(it.path); } catch {}
+    const loc = real && locationOf(real);
+    if (real !== it.path || !loc || loc.kind === 'native' || !FONT_EXT.test(real)) {
+      out.failed.push({ path: it.path, message: 'O caminho do arquivo mudou. Leia as fontes do sistema de novo e tente outra vez.' });
+      continue;
+    }
+    try {
+      await fsp.mkdir(path.dirname(to), { recursive: true });
+      await fsp.copyFile(it.path, to, fs.constants.COPYFILE_EXCL);
+    } catch {
+      out.failed.push({ path: it.path, message: 'Não foi possível copiar o arquivo.' });
+      continue;
+    }
+    plan.push({ it, to });
+  }
+  if (!plan.length) return out;
+  const r = await admin(plan.map(({ it }) => `/bin/rm -f ${q(it.path)}`));
+  for (const { it, to } of plan) {
+    if (fs.existsSync(it.path)) {
+      // o original continua lá (senha cancelada ou erro): desfaz a cópia para não duplicar a fonte
+      try { await fsp.rm(to, { force: true }); } catch {}
+      out.failed.push({ path: it.path, message: r.ok ? 'Não foi possível remover o arquivo original.' : r.message });
+    } else if (it.action === 'trash') out.trashed.push(it.path);
+    else out.moved.push({ from: it.path, to, activate: it.action === 'move-active' });
+  }
+  return out;
+}
+
 /**
  * items: [{ path, action }] com action = 'keep' | 'move' | 'move-active' | 'trash'
  * moveDir: pasta de destino dentro da GESFONT
  * trashItem: shell.trashItem do Electron
  * Retorna { moved: [{from, to, activate}], trashed: [path], kept: [path], failed: [{path, message}] }
  */
-async function resolve(items, moveDir, trashItem) {
+async function resolve(items, moveDir, trashItem, admin = runAsAdmin) {
   const out = { moved: [], trashed: [], kept: [], failed: [] };
   const needAdmin = [];
   await fsp.mkdir(moveDir, { recursive: true });
@@ -138,24 +178,10 @@ async function resolve(items, moveDir, trashItem) {
     }
   }
   if (needAdmin.length) {
-    const user = os.userInfo().username;
-    const lines = [];
-    const plan = [];
-    for (const it of needAdmin) {
-      const to = it.action === 'trash' ? uniqueDest(trashDir, it.path) : uniqueDest(moveDir, it.path);
-      lines.push(`/bin/mv -n ${q(it.path)} ${q(to)} && /usr/sbin/chown ${q(user)} ${q(to)}`);
-      plan.push({ it, to });
-    }
-    const r = await runAsAdmin(lines);
-    // confere arquivo por arquivo o que de fato mudou de lugar
-    for (const { it, to } of plan) {
-      const done = fs.existsSync(to) && !fs.existsSync(it.path);
-      if (!done) out.failed.push({ path: it.path, message: r.ok ? 'Não foi possível mover o arquivo.' : r.message });
-      else if (it.action === 'trash') out.trashed.push(it.path);
-      else out.moved.push({ from: it.path, to, activate: it.action === 'move-active' });
-    }
+    const r = await adminRelocate(needAdmin, moveDir, trashDir, admin);
+    out.moved.push(...r.moved); out.trashed.push(...r.trashed); out.failed.push(...r.failed);
   }
   return out;
 }
 
-module.exports = { locations, locationOf, classify, installedDirs, resolve, inside };
+module.exports = { locations, locationOf, classify, installedDirs, resolve, inside, adminRelocate };

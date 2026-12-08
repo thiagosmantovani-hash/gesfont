@@ -80,7 +80,7 @@ O motor de atualização é o `electron-updater`, o equivalente ao Sparkle para 
 
 ### Publicar uma versão nova
 
-A automação `.github/workflows/release.yml` gera os instaladores num Mac do GitHub (chip Apple e Intel), confere tudo e só então publica a Release com o arquivo `latest-mac.yml`, que é o que os apps instalados consultam. A conferência abre cada `.dmg` e exige o atalho para Aplicativos e o layout da janela, valida a assinatura e abre o app em modo de teste (`--selftest`) para ver se a interface carrega. Se algo falhar, nada é publicado e os apps instalados não recebem a versão.
+A automação `.github/workflows/release.yml` gera os instaladores num Mac do GitHub (chip Apple e Intel), confere tudo e só então publica a Release com o arquivo `latest-mac.yml`, que é o que os apps instalados consultam. São duas etapas em máquinas separadas: a montagem instala as dependências sem permissão de escrita e sem acesso a segredos, e a publicação não instala nada do npm, assina as atualizações e publica. A conferência abre cada `.dmg` e exige o atalho para Aplicativos e o layout da janela, valida a assinatura e abre o app em modo de teste (`--selftest`) para ver se a interface carrega. Se algo falhar, nada é publicado e os apps instalados não recebem a versão.
 
 1. Faça as mudanças no código e aumente `"version"` no `package.json` (por exemplo, de 2.1.0 para 2.1.1). Os apps só atualizam para um número maior que o instalado.
 2. Escreva as novidades em `build/release-notes.md`, uma por linha. Elas aparecem na página da versão e no aviso que o app mostra antes de atualizar.
@@ -88,6 +88,12 @@ A automação `.github/workflows/release.yml` gera os instaladores num Mac do Gi
 4. Em uns 10 minutos a versão aparece em Releases. Os Macs com o GESFONT recebem a atualização na próxima consulta, em até seis horas, ou na hora com **Verificar atualizações…**.
 
 Para acompanhar ou rodar de novo à mão: aba **Actions** > **Publicar versão** > **Run workflow**.
+
+### Assinatura das atualizações
+
+Cada versão pode sair assinada com uma chave Ed25519. A chave privada fica só no segredo `GESFONT_UPDATE_KEY` do repositório (Settings > Secrets and variables > Actions) e é usada apenas no passo "Assinar atualizações" da publicação, que grava um `.sig` ao lado de cada `.zip`. A chave pública fica em `main/update-key.js` (`PUBLIC_KEY`). Enquanto ela estiver vazia, o app aceita versões sem assinatura; depois de preenchida, o app só instala versões assinadas e a publicação para se o segredo faltar ou não corresponder à chave do app.
+
+Se a chave privada se perder, os apps instalados deixam de se atualizar sozinhos: gere outra, publique uma versão com a chave pública nova e instale essa versão manualmente pela página de downloads.
 
 ### Se um dia tiver o certificado da Apple
 
@@ -133,8 +139,9 @@ Com **Iniciar com o sistema** ligado, o GESFONT grava o item de início `~/Libra
 
 - A interface roda isolada (`contextIsolation`, `sandbox`, sem Node), com política de conteúdo restrita, sem navegação, sem janelas novas e sem permissões de câmera, microfone ou localização.
 - Tudo que a interface pede ao sistema passa por conferência: caminhos são normalizados antes de comparar, só arquivos da biblioteca vão para a Lixeira, só pastas conhecidas abrem no Finder, nomes de pasta não podem sair da pasta GESFONT.
-- A Verificação do sistema só mexe em fontes fora das pastas nativas. Quando precisa da senha de administrador, os comandos vão direto no pedido de senha, sem arquivo intermediário.
-- As atualizações só são baixadas das Releases deste repositório e só são instaladas se o SHA-512 do arquivo bater com o publicado.
+- A Verificação do sistema só mexe em fontes fora das pastas nativas. Quando precisa da senha de administrador, o próprio app copia a fonte para o destino e a senha serve só para apagar o original: nenhum comando de administrador mexe em pastas do usuário. Os comandos vão direto no pedido de senha, sem arquivo intermediário, e caminhos que passam por atalhos são recusados.
+- As atualizações só são baixadas das Releases deste repositório e só são instaladas se o SHA-512 do arquivo bater com o publicado. Com a assinatura ligada (veja Assinatura das atualizações), também precisam de uma assinatura Ed25519 válida: quem conseguir publicar uma Release sem a chave privada não consegue entregar uma versão aos apps instalados.
+- Arquivos de fonte são conferidos antes de usar: coleções TTC/OTC adulteradas são recusadas e arquivos acima de 256 MB não são lidos.
 - O app sai com as travas de segurança do Electron (fuses): não roda como Node, ignora `NODE_OPTIONS` e depuração por linha de comando, só carrega o código empacotado e confere a integridade dele.
 - Os ganchos de teste (`GESFONT_DATA`, `GESFONT_UPDATE_*`) só valem rodando a partir do código, nunca no app instalado.
 
@@ -148,6 +155,7 @@ A biblioteca, as coleções, as tags, as combinações e paletas salvas, os nome
 main/            processo principal (Node)
   main.js        janela, menu, pasta principal e subpastas, Lixeira, barra de menus, comunicação com a interface
   updater.js     atualizações automáticas (electron-updater e instalador próprio para Mac)
+  update-key.js  chave pública e conferência da assinatura das atualizações
   launch.js      mover para Aplicativos e abrir junto com o sistema
   system.js      fontes do sistema: nativas, instaladas e as decisões da Verificação
   scanner.js     leitura das pastas e dos metadados das fontes (fontkit)
@@ -167,6 +175,7 @@ renderer/        interface (HTML, CSS e JavaScript sem build)
 docs/                  site de download (GitHub Pages), lê a última Release pela API
 build/icon.png         ícone do app
 build/adhoc-sign.js    assinatura ad-hoc do app no Mac
+build/sign-update.js   assina as atualizações na publicação
 build/background*.png  fundo da janela do instalador (.dmg)
 .github/workflows/     automação que gera e publica as versões
 ```
