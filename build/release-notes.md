@@ -1,5 +1,3 @@
-- Paletas: aba nova para criar paletas no estilo do Coolors. Espaço gera cores novas, o cadeado mantém as que você quer e as harmonias (análogas, complementares, tríade e outras) guiam a geração.
-- Paletas: tons de cada cor, arrastar para reordenar, adicionar e remover cores, desfazer e refazer.
-- Paletas: importe um link do Coolors (ou uma lista de códigos) e exporte em HEX, CSS ou link do Coolors.
-- Paletas: a prévia mostra a paleta com as fontes do Combinar e o contraste de cada texto. Usar no Combinar aplica as cores com boa leitura.
-- Combinar: a seção Cores mostra suas paletas salvas e ganhou Gerar cores e Abrir no gerador.
+- Segurança: Electron atualizado para a 45.6.1, com as correções de segurança mais recentes do Chromium.
+- Segurança: arquivos de fonte danificados ou adulterados não travam mais o app. Eles são recusados e aparecem como danificados.
+- Segurança: arquivos com mais de 256 MB não são lidos como fonte.

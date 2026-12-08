@@ -553,8 +553,10 @@ function registerIpc() {
   ipcMain.handle('font:data', async (_e, id) => {
     const f = store.data.faces[id];
     if (!f) return null;
-    const buf = await fsp.readFile(f.path);
-    return extractFromCollection(buf, f.index);
+    try {
+      const { buf } = await scanner.readFontBuffer(f.path);
+      return extractFromCollection(buf, f.index);
+    } catch { return null; } // a interface mostra a fonte como danificada
   });
   ipcMain.handle('font:details', async (_e, id) => {
     const f = store.data.faces[id];

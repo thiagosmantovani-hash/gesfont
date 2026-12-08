@@ -9,8 +9,8 @@ export function ensureFace(face) {
   if (!face) return Promise.resolve(false);
   if (local.has(face.id)) return local.get(face.id);
   const p = window.gesfont.fontData(face.id)
-    .then((buf) => new FontFace(cssFamily(face.id), buf).load())
-    .then((ff) => { document.fonts.add(ff); return true; })
+    .then((buf) => (buf ? new FontFace(cssFamily(face.id), buf).load() : null)) // null: arquivo danificado ou recusado
+    .then((ff) => { if (!ff) return false; document.fonts.add(ff); return true; })
     .catch(() => false);
   local.set(face.id, p);
   return p;

@@ -8,6 +8,17 @@ const fontkit = require('fontkit');
 const FONT_EXT = new Set(['.ttf', '.otf', '.ttc', '.otc', '.woff', '.woff2', '.dfont']);
 const ACTIVATABLE = new Set(['.ttf', '.otf', '.ttc', '.otc', '.dfont']);
 
+// Arquivos de fonte reais vão de alguns KB a pouco mais de 100 MB (coleções CJK completas).
+// Acima disso o arquivo não é lido: evita que um arquivo adulterado esgote a memória do app.
+const MAX_FONT_BYTES = 256 * 1024 * 1024;
+
+async function readFontBuffer(file) {
+  const st = await fsp.stat(file);
+  if (!st.isFile()) throw new Error('Não é um arquivo.');
+  if (st.size > MAX_FONT_BYTES) throw new Error('Arquivo grande demais para uma fonte.');
+  return { stat: st, buf: await fsp.readFile(file) };
+}
+
 function isFontFile(file) {
   return FONT_EXT.has(path.extname(file).toLowerCase());
 }
@@ -96,8 +107,7 @@ function describe(face, file, index, stat, source) {
 }
 
 async function readFontFile(file, source) {
-  const stat = await fsp.stat(file);
-  const buf = await fsp.readFile(file);
+  const { stat, buf } = await readFontBuffer(file);
   const font = fontkit.create(buf);
   const faces = font.fonts ? font.fonts : [font];
   return { stat, faces: faces.map((f, i) => describe(f, file, i, stat, source)) };
@@ -105,7 +115,7 @@ async function readFontFile(file, source) {
 
 // Detalhes mais pesados, calculados sob demanda (glifos, recursos OpenType, métricas)
 async function readDetails(face) {
-  const buf = await fsp.readFile(face.path);
+  const { buf } = await readFontBuffer(face.path);
   let font = fontkit.create(buf);
   if (font.fonts) font = font.fonts[face.index] || font.fonts[0];
   const features = safe(() => font.availableFeatures, []) || [];
@@ -127,7 +137,7 @@ async function readDetails(face) {
 }
 
 async function glyphName(face, codepoint) {
-  const buf = await fsp.readFile(face.path);
+  const { buf } = await readFontBuffer(face.path);
   let font = fontkit.create(buf);
   if (font.fonts) font = font.fonts[face.index] || font.fonts[0];
   const g = safe(() => font.glyphForCodePoint(codepoint));
@@ -174,4 +184,4 @@ function removeFiles(store, predicate) {
   }
 }
 
-module.exports = { walk, scanFiles, readDetails, glyphName, removeFiles, isFontFile, ACTIVATABLE };
+module.exports = { walk, scanFiles, readDetails, glyphName, removeFiles, isFontFile, readFontBuffer, MAX_FONT_BYTES, ACTIVATABLE };
