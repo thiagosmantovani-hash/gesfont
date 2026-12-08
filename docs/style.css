@@ -301,3 +301,24 @@ h1 {
   .install { padding-block: 72px; }
   .btn-lg { width: 100%; max-width: 360px; }
 }
+
+/* ---------- paletas ---------- */
+.paletas { padding: 128px 0 0; }
+.window-paletas { margin-top: 48px; }
+.demo-strip { display: flex; height: 64px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.demo-strip span { flex: 1; display: grid; place-items: center; }
+.demo-strip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.demo-strip-sm { height: 34px; border-radius: 8px; }
+.demo-import { display: grid; gap: 10px; }
+.demo-import code { display: block; padding: 10px 12px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); font: 600 12.5px/1.3 ui-monospace, Menlo, monospace; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-roles { display: grid; gap: 6px; justify-items: start; padding: 20px 22px; border-radius: 10px; background: #080705; }
+.demo-roles b { font-size: 21px; line-height: 1.15; font-weight: 400; color: #7899d4; }
+.demo-roles span { font-size: 13px; color: #7272ab; }
+.demo-roles i { margin-top: 8px; font-style: normal; font-size: 12px; font-weight: 600; padding: 7px 12px; border-radius: 6px; background: #700548; color: #fff; }
+.demo-tiles { display: grid; grid-template-columns: repeat(3, 72px); gap: 10px; }
+.demo-tiles span { display: flex; aspect-ratio: 1; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.demo-tiles i { flex: 1; }
+@media (max-width: 640px) {
+  .paletas { padding-top: 88px; }
+  .demo-tiles { grid-template-columns: repeat(3, 60px); }
+}

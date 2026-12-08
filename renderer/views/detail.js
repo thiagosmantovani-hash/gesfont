@@ -1,11 +1,21 @@
 // Detalhes de uma família: estilos, área de teste, glifos e informações.
-import { h, icon, iconButton, toggle, toast, fmt, debounce } from '../lib/ui.js';
+import { h, icon, iconButton, toggle, toast, fmt, debounce, confirmBox } from '../lib/ui.js';
 import { applyFace, applyGoogle, ensureGoogle, styleName, cssFamily } from '../lib/fonts.js';
 import {
   S, api, resolveFamily, libraryMap, activeState, toggleFamily, toggleFavorite, toggleCompare, inCompare,
   back, setFacesActive, isFaceActive, installGoogle, CATEGORY_LABEL, presets, PANGRAM, PARAGRAPH, persistPreview, classify,
 } from '../state.js';
 import { collectionPicker, familyMenu } from '../components.js';
+
+// Links de licença e de designer vêm de dentro do arquivo de fonte, e qualquer pessoa pode
+// escrever o que quiser ali. Antes de abrir, o app mostra o endereço completo e pede confirmação.
+function fontLink(url) {
+  const ok = /^https?:\/\//i.test(url);
+  return h('button', {
+    class: 'link', title: ok ? url : 'Endereço inválido', disabled: !ok,
+    onClick: () => confirmBox('Abrir link externo?', `Este endereço está escrito dentro do arquivo da fonte e não foi conferido pelo GESFONT. Abra só se reconhecer o site: ${url}`, 'Abrir no navegador', () => api.openExternal(url)),
+  }, url);
+}
 
 const FEATURE_NAMES = {
   kern: 'Kerning', liga: 'Ligaduras padrão', dlig: 'Ligaduras opcionais', hlig: 'Ligaduras históricas', clig: 'Ligaduras contextuais',
@@ -322,8 +332,8 @@ export function mountDetail(root, route) {
       row('Ativação', face.source === 'system' ? 'Fonte do sistema' : !face.activatable ? 'Formato web, só para visualização' : isFaceActive(face) ? 'Ativa no sistema' : 'Inativa'),
       row('Direitos autorais', face.copyright),
       row('Licença', face.license ? h('div', { class: 'license' }, face.license) : null),
-      row('Link da licença', face.licenseURL ? h('button', { class: 'link', onClick: () => api.openExternal(face.licenseURL) }, face.licenseURL) : null),
-      row('Site do designer', face.designerURL ? h('button', { class: 'link', onClick: () => api.openExternal(face.designerURL) }, face.designerURL) : null));
+      row('Link da licença', face.licenseURL ? fontLink(face.licenseURL) : null),
+      row('Site do designer', face.designerURL ? fontLink(face.designerURL) : null));
     box.append(dl);
     const extra = h('dl', { class: 'facts facts-wide' });
     box.append(extra);

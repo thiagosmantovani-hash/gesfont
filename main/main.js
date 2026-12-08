@@ -503,29 +503,42 @@ function canOpenDir(p) {
 }
 
 // ---------- IPC ----------
-function registerIpc() {
-  ipcMain.handle('state:get', () => publicState());
+// Só a página do próprio app, na janela principal, pode fazer pedidos ao sistema.
+const APP_PAGE = require('url').pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href;
+function trustedSender(e) {
+  return !!(win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame
+    && e.senderFrame === e.sender.mainFrame && e.senderFrame.url === APP_PAGE);
+}
+function handle(channel, fn) {
+  ipcMain.handle(channel, (e, ...args) => {
+    if (!trustedSender(e)) throw new Error('Pedido de origem não permitida.');
+    return fn(e, ...args);
+  });
+}
 
-  ipcMain.handle('folders:choose', async () => {
+function registerIpc() {
+  handle('state:get', () => publicState());
+
+  handle('folders:choose', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Adicionar pasta de fontes', properties: ['openDirectory', 'multiSelections', 'createDirectory'] });
     if (r.canceled || !r.filePaths.length) return null;
     return addFolders(r.filePaths);
   });
-  ipcMain.handle('folders:remove', (_e, folder) => removeFolder(folder));
-  ipcMain.handle('folders:rescan', async () => {
+  handle('folders:remove', (_e, folder) => removeFolder(folder));
+  handle('folders:rescan', async () => {
     await scanFolder(rootDir());
     for (const f of store.data.folders) await scanFolder(f);
     changed();
   });
-  ipcMain.handle('root:choose', async () => {
+  handle('root:choose', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Escolher a pasta principal', buttonLabel: 'Usar esta pasta', defaultPath: rootDir(), properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths.length) return null;
     await setRoot(r.filePaths[0]);
     return rootDir();
   });
-  ipcMain.handle('root:open', async () => { await ensureRoot(); shell.openPath(rootDir()); });
-  ipcMain.handle('files:import', (_e, paths) => importPaths(strList(paths)));
-  ipcMain.handle('files:choose', async () => {
+  handle('root:open', async () => { await ensureRoot(); shell.openPath(rootDir()); });
+  handle('files:import', (_e, paths) => importPaths(strList(paths)));
+  handle('files:choose', async () => {
     const r = await dialog.showOpenDialog(win, {
       title: 'Importar fontes para a pasta GESFONT', properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Fontes', extensions: ['ttf', 'otf', 'ttc', 'otc', 'woff', 'woff2'] }],
@@ -533,24 +546,24 @@ function registerIpc() {
     if (r.canceled) return null;
     return importPaths(r.filePaths);
   });
-  ipcMain.handle('files:info', (_e, paths) => fileInfo(strList(paths).filter((p) => store.data.fileIndex[p])));
-  ipcMain.handle('rootfs:mkdir', (_e, parent, name) => makeFolder(parent, name));
-  ipcMain.handle('rootfs:rename', async (_e, dir, name) => { try { return { ok: true, path: await renameFolder(dir, name) }; } catch (e) { return { ok: false, message: e.message }; } });
-  ipcMain.handle('rootfs:trash', async (_e, dir) => { try { await trashFolder(dir); return { ok: true }; } catch (e) { return { ok: false, message: e.message }; } });
-  ipcMain.handle('rootfs:move', async (_e, paths, dest) => { try { return { ok: true, ...(await moveInto(strList(paths).filter((p) => scanner.isFontFile(p)), path.resolve(String(dest)))) }; } catch (e) { return { ok: false, message: e.message }; } });
-  ipcMain.handle('update:check', () => updater.check(true));
-  ipcMain.handle('update:install', () => updater.install());
-  ipcMain.handle('update:respond', (_e, answer) => updater.respond(answer));
-  ipcMain.handle('files:trash', (_e, paths) => trashFiles(strList(paths)));
-  ipcMain.handle('system:scan', () => scanSystem());
-  ipcMain.handle('system:resolve', (_e, items) => resolveSystem((Array.isArray(items) ? items : [])
+  handle('files:info', (_e, paths) => fileInfo(strList(paths).filter((p) => store.data.fileIndex[p])));
+  handle('rootfs:mkdir', (_e, parent, name) => makeFolder(parent, name));
+  handle('rootfs:rename', async (_e, dir, name) => { try { return { ok: true, path: await renameFolder(dir, name) }; } catch (e) { return { ok: false, message: e.message }; } });
+  handle('rootfs:trash', async (_e, dir) => { try { await trashFolder(dir); return { ok: true }; } catch (e) { return { ok: false, message: e.message }; } });
+  handle('rootfs:move', async (_e, paths, dest) => { try { return { ok: true, ...(await moveInto(strList(paths).filter((p) => scanner.isFontFile(p)), path.resolve(String(dest)))) }; } catch (e) { return { ok: false, message: e.message }; } });
+  handle('update:check', () => updater.check(true));
+  handle('update:install', () => updater.install());
+  handle('update:respond', (_e, answer) => updater.respond(answer));
+  handle('files:trash', (_e, paths) => trashFiles(strList(paths)));
+  handle('system:scan', () => scanSystem());
+  handle('system:resolve', (_e, items) => resolveSystem((Array.isArray(items) ? items : [])
     .filter((it) => it && isStr(it.path) && store.data.fileIndex[path.resolve(it.path)]?.source === 'system')
     .map((it) => ({ path: path.resolve(it.path), action: it.action }))));
-  ipcMain.handle('system:unkeep', (_e, paths) => { for (const p of strList(paths)) delete store.data.systemKept[p]; changed(); });
-  ipcMain.handle('app:moveToApplications', () => launch.moveToApplications());
-  ipcMain.handle('app:login', () => applyLoginItem());
+  handle('system:unkeep', (_e, paths) => { for (const p of strList(paths)) delete store.data.systemKept[p]; changed(); });
+  handle('app:moveToApplications', () => launch.moveToApplications());
+  handle('app:login', () => applyLoginItem());
 
-  ipcMain.handle('font:data', async (_e, id) => {
+  handle('font:data', async (_e, id) => {
     const f = store.data.faces[id];
     if (!f) return null;
     try {
@@ -558,19 +571,19 @@ function registerIpc() {
       return extractFromCollection(buf, f.index);
     } catch { return null; } // a interface mostra a fonte como danificada
   });
-  ipcMain.handle('font:details', async (_e, id) => {
+  handle('font:details', async (_e, id) => {
     const f = store.data.faces[id];
     return f ? scanner.readDetails(f) : null;
   });
-  ipcMain.handle('font:glyph', async (_e, id, cp) => {
+  handle('font:glyph', async (_e, id, cp) => {
     const f = store.data.faces[id];
     return f ? scanner.glyphName(f, cp) : null;
   });
 
-  ipcMain.handle('fonts:activate', (_e, ids, on) => setActive(ids, on));
-  ipcMain.handle('fonts:deactivateAll', () => deactivateAll());
+  handle('fonts:activate', (_e, ids, on) => setActive(ids, on));
+  handle('fonts:deactivateAll', () => deactivateAll());
 
-  ipcMain.handle('fonts:export', async (_e, ids, label) => {
+  handle('fonts:export', async (_e, ids, label) => {
     const r = await dialog.showOpenDialog(win, { title: `Exportar arquivos${label ? ' de ' + label : ''}`, buttonLabel: 'Exportar aqui', properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths.length) return null;
     const target = label ? path.join(r.filePaths[0], label.replace(/[\\/:*?"<>|]/g, '-')) : r.filePaths[0];
@@ -581,13 +594,13 @@ function registerIpc() {
     return { count: files.size, target };
   });
 
-  ipcMain.handle('collections:export', async (_e, payload) => {
+  handle('collections:export', async (_e, payload) => {
     const r = await dialog.showSaveDialog(win, { title: 'Exportar coleções', defaultPath: path.join(app.getPath('documents'), 'GESFONT coleções.json'), filters: [{ name: 'Coleções do GESFONT', extensions: ['json'] }] });
     if (r.canceled || !r.filePath) return null;
     await fsp.writeFile(r.filePath, JSON.stringify(payload, null, 2));
     return r.filePath;
   });
-  ipcMain.handle('collections:import', async () => {
+  handle('collections:import', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Importar coleções', properties: ['openFile'], filters: [{ name: 'Coleções do GESFONT', extensions: ['json'] }] });
     if (r.canceled || !r.filePaths.length) return null;
     try {
@@ -596,10 +609,11 @@ function registerIpc() {
     } catch { return null; }
   });
 
-  ipcMain.handle('data:save', (_e, key, value) => {
+  handle('data:save', (_e, key, value) => {
     if (!['collections', 'favorites', 'pairs', 'palettes', 'settings', 'overrides', 'tags'].includes(key)) return;
     const prev = store.data.settings;
     if (value === null || typeof value !== 'object') return;
+    if (JSON.stringify(value).length > 5 * 1024 * 1024) return; // nada legítimo chega perto de 5 MB
     if (key === 'settings') value = { ...value, rootDir: prev.rootDir, systemScanned: prev.systemScanned, updatePrefVersion: prev.updatePrefVersion, loginPrefVersion: prev.loginPrefVersion };
     store.data[key] = value;
     if (key === 'settings') {
@@ -610,8 +624,12 @@ function registerIpc() {
     store.save();
   });
 
-  ipcMain.handle('google:catalog', (_e, force) => google.getCatalog(dataDir(), force));
-  ipcMain.handle('google:install', async (_e, family, styles, activate) => {
+  handle('google:catalog', (_e, force) => google.getCatalog(dataDir(), force));
+  handle('google:install', async (_e, family, styles, activate) => {
+    if (!isStr(family) || family.length > 100 || !Array.isArray(styles) || !styles.length || styles.length > 40) throw new Error('Pedido inválido.');
+    styles = styles.map((st) => ({ weight: Math.round(Number(st && st.weight)), italic: !!(st && st.italic) }))
+      .filter((st) => st.weight >= 1 && st.weight <= 1000);
+    if (!styles.length) throw new Error('Pedido inválido.');
     await ensureRoot();
     const files = await google.downloadFamily(googleDir(), family, styles);
     await scanner.scanFiles(store, files, sourceFor);
@@ -621,10 +639,10 @@ function registerIpc() {
     return { ids };
   });
 
-  ipcMain.handle('shell:reveal', (_e, p) => { if (isStr(p) && fs.existsSync(p)) shell.showItemInFolder(path.resolve(p)); });
+  handle('shell:reveal', (_e, p) => { if (isStr(p) && fs.existsSync(p)) shell.showItemInFolder(path.resolve(p)); });
   // Só abre pastas conhecidas: abrir um arquivo qualquer poderia executar um programa.
-  ipcMain.handle('shell:openPath', (_e, p) => (canOpenDir(p) ? shell.openPath(path.resolve(p)) : 'Pasta não permitida'));
-  ipcMain.handle('shell:open', (_e, url) => {
+  handle('shell:openPath', (_e, p) => (canOpenDir(p) ? shell.openPath(path.resolve(p)) : 'Pasta não permitida'));
+  handle('shell:open', (_e, url) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
   });
 }

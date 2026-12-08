@@ -1,1 +1,4 @@
-- Segurança: o app agora só instala atualizações assinadas pelo GESFONT. Uma versão sem assinatura válida é recusada, mesmo que apareça nas Releases.
+- Paletas: as sugestões para começar aparecem em quadrados menores, três por fileira.
+- Segurança: as fontes são lidas em processos separados, com limite de tempo e de memória. Um arquivo danificado não trava mais o app.
+- Segurança: links que vêm de dentro dos arquivos de fonte pedem confirmação antes de abrir.
+- Segurança: só a janela do próprio app pode fazer pedidos ao sistema, e downloads do Google Fonts têm limite de tamanho.

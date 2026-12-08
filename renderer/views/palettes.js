@@ -319,6 +319,17 @@ export function mountPalettes(root) {
       extra);
   }
 
+  // Sugestões em quadrados pequenos, três por fileira: clique abre no gerador.
+  function paletteTile(name, colors) {
+    const on = sameColors(colors, st.colors);
+    return h('div', { class: 'pal-tile' + (on ? ' is-on' : '') },
+      h('button', { class: 'pal-tile-main', title: `Abrir ${name} no gerador`, onClick: () => loadColors(colors) },
+        h('span', { class: 'pal-tile-swatch' }, colors.map((c) => h('i', { style: { background: c } }))),
+        h('span', { class: 'pal-tile-name' }, name)),
+      h('button', { class: 'pal-tile-use', title: 'Usar no Combinar', 'aria-label': `Usar ${name} no Combinar`,
+        onClick: () => sendColorsToPairs(paletteToRoles(colors, st.variant).colors, colors, st.variant) }, icon('pair')));
+  }
+
   function drawLibrary() {
     const saved = S.palettes.filter((p) => Array.isArray(p.colors) && p.colors.length >= MIN);
     library.replaceChildren(
@@ -327,8 +338,7 @@ export function mountPalettes(root) {
         ? h('div', { class: 'pal-list' }, saved.map((p) => paletteRow(p.name, p.colors, iconButton('more', 'Opções da paleta', (e) => savedMenu(e, p)))))
         : h('p', { class: 'pal-empty' }, 'Clique em Salvar para guardar a paleta atual. As paletas salvas também aparecem na seção Cores do Combinar.'),
       h('div', { class: 'pal-panel-head' }, h('h3', { class: 'pal-panel-title' }, 'Para começar')),
-      h('div', { class: 'pal-list' }, SUGGESTIONS.map(([name, colors]) => paletteRow(name, colors,
-        iconButton('pair', 'Usar no Combinar', () => sendColorsToPairs(paletteToRoles(colors, st.variant).colors, colors, st.variant))))));
+      h('div', { class: 'pal-tiles' }, SUGGESTIONS.map(([name, colors]) => paletteTile(name, colors))));
   }
 
   function draw() {

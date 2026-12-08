@@ -83,8 +83,10 @@ async function getCatalog(dataDir, force = false) {
   }
 }
 
+const MAX_FILE = 40 * 1024 * 1024; // as maiores fontes do Google Fonts ficam bem abaixo disso
+
 function cssQuery(family, styles) {
-  const name = family.replace(/ /g, '+');
+  const name = encodeURIComponent(family).replace(/%20/g, '+');
   const hasItalic = styles.some((s) => s.italic);
   const sorted = styles.slice().sort((a, b) => (a.italic - b.italic) || (a.weight - b.weight));
   const spec = hasItalic
@@ -102,15 +104,18 @@ async function downloadFamily(baseDir, family, styles) {
   const files = [];
   for (const b of blocks) {
     const url = (b.match(/url\((https:[^)]+)\)/) || [])[1];
-    if (!url) continue;
+    if (!url || !url.startsWith('https://fonts.gstatic.com/')) continue; // só arquivos do próprio Google Fonts
     const weight = (b.match(/font-weight:\s*(\d+)/) || [])[1] || '400';
     const italic = /font-style:\s*italic/.test(b);
-    const ext = path.extname(new URL(url).pathname) || '.ttf';
+    const ext = /^\.(ttf|otf|woff2?)$/i.test(path.extname(new URL(url).pathname)) ? path.extname(new URL(url).pathname).toLowerCase() : '.ttf';
     const file = path.join(dir, `${family.replace(/[^\w]/g, '')}-${weight}${italic ? 'Italic' : ''}${ext}`);
     if (!fs.existsSync(file)) {
       const res = await net.fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await fsp.writeFile(file, Buffer.from(await res.arrayBuffer()));
+      if (Number(res.headers.get('content-length')) > MAX_FILE) throw new Error('Arquivo grande demais.');
+      const data = Buffer.from(await res.arrayBuffer());
+      if (data.length > MAX_FILE) throw new Error('Arquivo grande demais.');
+      await fsp.writeFile(file, data);
     }
     files.push(file);
   }
