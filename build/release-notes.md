@@ -1,1 +1,5 @@
-- Correção: o macOS não pede mais a senha das chaves ("GESFONT Safe Storage") depois de cada atualização. O GESFONT não guarda nada nas chaves do Mac.
+- Paletas: círculo cromático, inspirado no círculo dos pintores. Escolha a matiz, o esquema (monocromática, análogas, complementar, complementar dividida, tríade, tétrade ou quadrado), a distância e o tom, e monte a paleta clicando nos tons.
+- Paletas: o gerador agora cria cores mais vivas.
+- Paletas: dezesseis paletas para começar, em quatro fileiras de quatro.
+- Paletas: importa links dos sites de paletas mais usados.
+- Paletas: a barra se ajusta melhor a janelas estreitas.

@@ -138,11 +138,15 @@ export function colorName(hex) {
 }
 
 // ---------- leitura de códigos colados ----------
-// Aceita link do Coolors (coolors.co/080705-362023-...), lista de códigos com ou sem # e CSS.
+// Aceita links de sites de paletas (coolors.co/080705-362023-..., colorhunt.co/palette/0807053620...),
+// lista de códigos com ou sem # e CSS.
 export function parseColors(text) {
   const s = String(text || '');
   const coolors = s.match(/coolors\.co\/(?:palette\/)?([0-9a-f]{6}(?:-[0-9a-f]{6})+)/i);
   if (coolors) return coolors[1].split('-').map(normHex);
+  // colorhunt.co/palette/264653e9c46af4a261e76f51: as cores vêm emendadas, 6 dígitos cada
+  const hunt = s.match(/colorhunt\.co\/palette\/([0-9a-f]{12,60})(?![0-9a-f])/i);
+  if (hunt && hunt[1].length % 6 === 0) return hunt[1].match(/.{6}/g).map(normHex);
   const out = [];
   const re = /#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z])|(?<![0-9a-z#])([0-9a-f]{6})(?![0-9a-z])/gi;
   let m;
@@ -173,8 +177,17 @@ const OFFSETS = {
 
 const rnd = (rng, a, b) => a + rng() * (b - a);
 
+// Maior saturação (chroma OKLCH) que cabe na tela para uma claridade e matiz.
+export function maxChroma(l, h) {
+  let lo = 0, hi = 0.4;
+  for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (inGamut(oklabToLinear(labOf(l, mid, h)))) lo = mid; else hi = mid; }
+  return lo;
+}
+
 // Gera n cores. fixed[i] (hexadecimal) mantém a cor travada na posição; null gera uma nova.
 // As cores novas seguem a matiz da primeira cor travada com saturação, para combinar com ela.
+// A saturação é escolhida em relação ao máximo que cada cor permite na tela, calibrada com
+// paletas populares de sites de paletas (cerca de 70% das cores vivas, claridade média 0,66).
 export function generatePalette(n, fixed = [], mode = 'auto', rng = Math.random) {
   if (mode === 'auto') {
     const bag = ['analog', 'analog', 'complement', 'complement', 'split', 'triad', 'mono', 'square'];
@@ -186,19 +199,20 @@ export function generatePalette(n, fixed = [], mode = 'auto', rng = Math.random)
   for (let i = offs.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [offs[i], offs[j]] = [offs[j], offs[i]]; }
 
   // claridades espalhadas do escuro ao claro, com folga aleatória nas pontas
-  const lo = rnd(rng, 0.14, 0.32), hi = rnd(rng, 0.82, 0.96);
-  let ls = Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / Math.max(1, n - 1) + rnd(rng, -0.035, 0.035));
-  if (rng() < 0.3) ls = ls.sort(() => rng() - 0.5); // às vezes fora de ordem, como acontece no Coolors
-  const cmax = mode === 'mono' ? rnd(rng, 0.05, 0.16) : rnd(rng, 0.08, 0.2);
-  const neutral = rng() < 0.35 ? (rng() < 0.5 ? 0 : n - 1) : -1; // uma ponta quase neutra dá respiro
+  const lo = rnd(rng, 0.28, 0.45), hi = rnd(rng, 0.86, 0.96);
+  let ls = Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / Math.max(1, n - 1) + rnd(rng, -0.04, 0.04));
+  if (rng() < 0.3) ls = ls.sort(() => rng() - 0.5); // às vezes fora de ordem
+  // humor da paleta: a maioria viva; algumas mais suaves, para variar
+  const mood = rng();
+  const [smin, smax] = mood < 0.7 ? [0.66, 1] : mood < 0.9 ? [0.42, 0.82] : [0.22, 0.55];
+  const neutral = rng() < 0.25 ? (rng() < 0.5 ? 0 : n - 1) : -1; // às vezes uma ponta quase neutra dá respiro
 
   return Array.from({ length: n }, (_, i) => {
     if (fixed[i]) return fixed[i];
-    const l = Math.max(0.08, Math.min(0.98, ls[i]));
+    const l = Math.max(0.12, Math.min(0.97, ls[i]));
     const h = (base + offs[i % offs.length] + rnd(rng, -10, 10) + 360) % 360;
-    const edge = Math.max(0.18, 1 - Math.abs(l - 0.62) * 1.5); // menos saturação perto do preto e do branco
-    const c = i === neutral ? rnd(rng, 0.005, 0.025) : cmax * rnd(rng, 0.55, 1) * edge;
-    return fromOklch(l, c, h);
+    const sat = i === neutral ? rnd(rng, 0.03, 0.1) : rnd(rng, smin, smax);
+    return fromOklch(l, maxChroma(l, h) * sat, h);
   });
 }
 
@@ -256,4 +270,87 @@ export function paletteToRoles(colors, variant = 'auto') {
   let accentText = [bg, title, body].sort((a, b) => contrast(b, accent) - contrast(a, accent))[0];
   if (contrast(accentText, accent) < 4.5) accentText = inkOn(accent);
   return { colors: { bg, title, sub, body, accent, accentText }, variant, adjusted };
+}
+
+// ---------- círculo cromático ----------
+// Círculo tradicional dos pintores (vermelho, amarelo, azul): é nele que designers pensam
+// harmonias, e o complemento do vermelho é o verde (no círculo das telas seria um ciano).
+// Cada ponto liga um ângulo do círculo tradicional à matiz HSV correspondente.
+const RYB = [[0, 0], [60, 30], [120, 60], [180, 120], [240, 220], [300, 280], [360, 360]];
+const lerpTable = (table, x, from, to) => {
+  x = ((x % 360) + 360) % 360;
+  for (let i = 1; i < table.length; i++) {
+    const a = table[i - 1], b = table[i];
+    if (x <= b[from]) return a[to] + ((x - a[from]) / (b[from] - a[from])) * (b[to] - a[to]);
+  }
+  return x;
+};
+export const rybToHue = (deg) => lerpTable(RYB, deg, 0, 1) % 360;
+export const hueToRyb = (hue) => lerpTable(RYB, hue, 1, 0) % 360;
+
+function hsvHex(h) {
+  const f = (n) => { const k = (n + h / 60) % 6; return 255 * (1 - Math.max(0, Math.min(k, 4 - k, 1))); };
+  return rgbToHex([f(5), f(3), f(1)]);
+}
+// A cor pura de um ponto do círculo tradicional.
+export const wheelColor = (deg) => hsvHex(rybToHue(deg));
+
+// Matiz HSV de uma cor (para posicionar no círculo a cor de uma paleta existente).
+export function hsvHue(hex) {
+  const [r, g, b] = hexToRgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (!d) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+// Esquemas do círculo: [id, nome, usa distância?, descrição]
+export const WHEEL_SCHEMES = [
+  ['mono', 'Monocromática', false, 'Uma matiz em vários tons'],
+  ['analog', 'Análogas', true, 'A matiz e as vizinhas dos dois lados'],
+  ['complement', 'Complementar', false, 'A matiz e a oposta'],
+  ['split', 'Complementar dividida', true, 'A matiz e as duas vizinhas da oposta'],
+  ['triad', 'Tríade', false, 'Três matizes à mesma distância'],
+  ['tetrad', 'Tétrade', true, 'Dois pares de opostas, em retângulo'],
+  ['square', 'Quadrado', false, 'Quatro matizes à mesma distância'],
+];
+export function schemeAngles(scheme, dist = 30) {
+  const d = Math.max(5, Math.min(90, dist));
+  return {
+    mono: [0], analog: [0, -d, d], complement: [0, 180], split: [0, 180 - d, 180 + d],
+    triad: [0, 120, 240], tetrad: [0, d, 180, 180 + d], square: [0, 90, 180, 270],
+  }[scheme] || [0];
+}
+export const HUE_ROLES = { mono: ['Principal'], analog: ['Principal', 'Vizinha', 'Vizinha'], complement: ['Principal', 'Complementar'], split: ['Principal', 'Dividida', 'Dividida'], triad: ['Principal', 'Segunda', 'Terceira'], tetrad: ['Principal', 'Vizinha', 'Complementar', 'Complementar da vizinha'], square: ['Principal', 'Segunda', 'Complementar', 'Quarta'] };
+
+// Tons por matiz, do escuro ao claro: [claridade, saturação relativa ao máximo da tela]
+export const WHEEL_TONES = [
+  ['vivo', 'Vivo', [[0.3, 0.85], [0.45, 1], [0.6, 1], [0.75, 0.9], [0.9, 0.55]]],
+  ['pastel', 'Pastel', [[0.55, 0.5], [0.67, 0.5], [0.78, 0.45], [0.87, 0.4], [0.94, 0.3]]],
+  ['escuro', 'Escuro', [[0.17, 0.6], [0.25, 0.8], [0.34, 0.9], [0.44, 0.9], [0.56, 0.8]]],
+  ['suave', 'Suave', [[0.32, 0.32], [0.46, 0.36], [0.6, 0.36], [0.74, 0.32], [0.88, 0.26]]],
+];
+export function wheelTones(deg, tone = 'vivo') {
+  const { h } = toOklch(wheelColor(deg));
+  const steps = (WHEEL_TONES.find(([id]) => id === tone) || WHEEL_TONES[0])[2];
+  return steps.map(([l, s]) => fromOklch(l, maxChroma(l, h) * s, h));
+}
+
+// Todas as matizes do esquema, cada uma com seus 5 tons.
+export function wheelScheme(base, scheme, dist, tone) {
+  return schemeAngles(scheme, dist).map((off, i) => {
+    const deg = (((base + off) % 360) + 360) % 360;
+    return { deg, role: (HUE_ROLES[scheme] || [])[i] || '', tones: wheelTones(deg, tone) };
+  });
+}
+
+// Seleção automática de 5 cores: o tom médio de cada matiz, completado com o escuro e o
+// claro da principal; devolve pares [matiz, tom], do mais escuro ao mais claro.
+export function wheelAutoPick(hues) {
+  const pick = hues.length === 1 ? [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]] : hues.map((_, i) => [i, 2]);
+  for (const extra of [[0, 0], [0, 4], [0, 1], [0, 3]]) {
+    if (pick.length >= 5) break;
+    if (!pick.some(([a, b]) => a === extra[0] && b === extra[1])) pick.push(extra);
+  }
+  return pick.sort((a, b) => toOklch(hues[a[0]].tones[a[1]]).l - toOklch(hues[b[0]].tones[b[1]]).l);
 }

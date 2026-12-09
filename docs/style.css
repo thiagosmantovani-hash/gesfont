@@ -315,10 +315,12 @@ h1 {
 .demo-roles b { font-size: 21px; line-height: 1.15; font-weight: 400; color: #7899d4; }
 .demo-roles span { font-size: 13px; color: #7272ab; }
 .demo-roles i { margin-top: 8px; font-style: normal; font-size: 12px; font-weight: 600; padding: 7px 12px; border-radius: 6px; background: #700548; color: #fff; }
-.demo-tiles { display: grid; grid-template-columns: repeat(3, 72px); gap: 10px; }
+.demo-tiles { display: grid; grid-template-columns: repeat(4, 64px); gap: 10px; }
 .demo-tiles span { display: flex; aspect-ratio: 1; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .demo-tiles i { flex: 1; }
 @media (max-width: 640px) {
   .paletas { padding-top: 88px; }
-  .demo-tiles { grid-template-columns: repeat(3, 60px); }
+  .demo-tiles { grid-template-columns: repeat(4, 52px); }
 }
+.combo-card-wide { grid-column: 1 / -1; }
+.demo-shot { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
