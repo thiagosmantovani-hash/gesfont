@@ -1,6 +1,6 @@
 {
   "name": "gesfont",
-  "version": "2.7.4",
+  "version": "2.7.5",
   "description": "GESFONT, gestão de fontes para Mac",
   "main": "main/main.js",
   "scripts": {
@@ -102,7 +102,7 @@
     "afterPack": "build/adhoc-sign.js",
     "electronFuses": {
       "runAsNode": false,
-      "enableCookieEncryption": true,
+      "enableCookieEncryption": false,
       "enableNodeOptionsEnvironmentVariable": false,
       "enableNodeCliInspectArguments": false,
       "enableEmbeddedAsarIntegrityValidation": true,

@@ -143,7 +143,7 @@ Com **Iniciar com o sistema** ligado, o GESFONT grava o item de início `~/Libra
 - As atualizações só são baixadas das Releases deste repositório e só são instaladas se o SHA-512 do arquivo bater com o publicado. Com a assinatura ligada (veja Assinatura das atualizações), também precisam de uma assinatura Ed25519 válida: quem conseguir publicar uma Release sem a chave privada não consegue entregar uma versão aos apps instalados.
 - Arquivos de fonte são conferidos antes de usar: coleções TTC/OTC adulteradas são recusadas e arquivos acima de 256 MB não são lidos. A leitura acontece em processos de trabalho separados, com limite de tempo (30 segundos) e de memória: um arquivo que trave ou esgote a memória derruba só esse processo, que é recriado.
 - Só a página do próprio app, na janela principal, pode fazer pedidos ao sistema. Links de licença e de designer, que vêm de dentro do arquivo da fonte, pedem confirmação antes de abrir.
-- O app sai com as travas de segurança do Electron (fuses): não roda como Node, ignora `NODE_OPTIONS` e depuração por linha de comando, só carrega o código empacotado e confere a integridade dele.
+- O app sai com as travas de segurança do Electron (fuses): não roda como Node, ignora `NODE_OPTIONS` e depuração por linha de comando, só carrega o código empacotado e confere a integridade dele. A criptografia de cookies fica desligada de propósito: o app não usa cookies nem login, e ligada ela fazia o macOS pedir a senha das chaves ("GESFONT Safe Storage") a cada versão nova, porque sem o certificado da Apple cada versão tem uma assinatura diferente.
 - Os ganchos de teste (`GESFONT_DATA`, `GESFONT_UPDATE_*`) só valem rodando a partir do código, nunca no app instalado.
 
 ## Onde ficam os dados
